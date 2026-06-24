@@ -1,0 +1,10 @@
+{
+  "name": "client",
+  "private": true,
+  "scripts": {
+    "dev": "npm run dev --prefix electronjs-learning",
+    "build": "npm run build --prefix electronjs-learning",
+    "lint": "npm run lint --prefix electronjs-learning",
+    "preview": "npm run preview --prefix electronjs-learning"
+  }
+}
