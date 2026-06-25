@@ -5,6 +5,14 @@
     "dev": "npm run dev --prefix electronjs-learning",
     "build": "npm run build --prefix electronjs-learning",
     "lint": "npm run lint --prefix electronjs-learning",
-    "preview": "npm run preview --prefix electronjs-learning"
+    "preview": "npm run preview --prefix electronjs-learning",
+    "electron-dev": "npm run electron-dev --prefix electronjs-learning",
+    "electron": "npm run electron --prefix electronjs-learning"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.3",
+    "electron": "^42.5.0",
+    "electron-builder": "^26.15.3",
+    "wait-on": "^9.0.10"
   }
 }

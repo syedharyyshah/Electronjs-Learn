@@ -4,16 +4,15 @@ import toast from "react-hot-toast";
 import { useAppDispatch } from "@/hooks/useAppDispatch";
 import { useAppSelector } from "@/hooks/useAppSelector";
 import {
-  addTask,
-  deleteTask,
-  loadTasksForUser,
+  fetchTasks,
+  createTask,
+  updateTaskApi,
+  deleteTaskApi,
+  toggleTaskStatusApi,
   selectTasksByStatus,
-  toggleTaskStatus,
-  updateTask,
 } from "@/features/tasks/taskSlice";
 import TaskCard from "@/components/TaskCard";
 import TaskModal from "@/components/TaskModal";
-import { getUserId } from "@/features/auth/authUtils";
 import type { Task, TaskFilter, TaskFormData } from "@/types/task";
 
 const getGreeting = (): string => {
@@ -53,7 +52,7 @@ function Dashboard() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAppSelector((state) => state.auth);
-  const { tasks, userId } = useAppSelector((state) => state.tasks);
+  const { tasks } = useAppSelector((state) => state.tasks);
 
   const [activeFilter, setActiveFilter] = useState<TaskFilter>("all");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -70,12 +69,11 @@ function Dashboard() {
 
   useEffect(() => {
     if (user) {
-      const id = getUserId(user);
-      if (id && userId !== id) {
-        dispatch(loadTasksForUser(id));
-      }
+      dispatch(fetchTasks());
     }
-  }, [dispatch, user, userId]);
+  }, [dispatch, user]);
+
+  const currentPath = window.electron?.getPath() || "Not available";
 
   const filteredTasks = useMemo(
     () => selectTasksByStatus(tasks, activeFilter),
@@ -119,19 +117,15 @@ function Dashboard() {
     setEditingTask(null);
   };
 
-  const handleTaskSubmit = (data: TaskFormData) => {
+  const handleTaskSubmit = async (data: TaskFormData) => {
     if (modalMode === "add") {
-      const newTask: Task = {
-        id: crypto.randomUUID(),
-        title: data.title,
-        description: data.description,
-        status: data.status,
-        priority: data.priority,
-        dueDate: new Date(data.dueDate).toISOString(),
-        createdAt: new Date().toISOString(),
-      };
-      dispatch(addTask(newTask));
-      toast.success("Task added!");
+      const result = await dispatch(createTask(data));
+      if (createTask.fulfilled.match(result)) {
+        toast.success("Task added!");
+        closeModal();
+      } else {
+        toast.error(result.payload || "Failed to add task");
+      }
     } else if (editingTask) {
       const updatedTask: Task = {
         ...editingTask,
@@ -141,29 +135,40 @@ function Dashboard() {
         priority: data.priority,
         dueDate: new Date(data.dueDate).toISOString(),
       };
-      dispatch(updateTask(updatedTask));
-      toast.success("Task updated!");
+      const result = await dispatch(updateTaskApi(updatedTask));
+      if (updateTaskApi.fulfilled.match(result)) {
+        toast.success("Task updated!");
+        closeModal();
+      } else {
+        toast.error(result.payload || "Failed to update task");
+      }
     }
-    closeModal();
   };
 
-  const handleToggleComplete = (id: string) => {
+  const handleToggleComplete = async (id: string) => {
     const task = tasks.find((t) => t.id === id);
     if (!task) return;
 
-    dispatch(toggleTaskStatus(id));
-
-    if (task.status === "done") {
-      toast("Task marked as pending");
+    const result = await dispatch(toggleTaskStatusApi(id));
+    if (toggleTaskStatusApi.fulfilled.match(result)) {
+      if (task.status === "done") {
+        toast("Task marked as pending");
+      } else {
+        toast.success("Task completed! 🎉");
+      }
     } else {
-      toast.success("Task completed! 🎉");
+      toast.error(result.payload || "Failed to toggle task status");
     }
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (window.confirm("Delete this task?")) {
-      dispatch(deleteTask(id));
-      toast.success("Task deleted!");
+      const result = await dispatch(deleteTaskApi(id));
+      if (deleteTaskApi.fulfilled.match(result)) {
+        toast.success("Task deleted!");
+      } else {
+        toast.error(result.payload || "Failed to delete task");
+      }
     }
   };
 
@@ -195,7 +200,10 @@ function Dashboard() {
 
         {/* Header row */}
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="text-xl font-semibold text-slate-800">Your Tasks</h2>
+          <div>
+            <h2 className="text-xl font-semibold text-slate-800">Your Tasks</h2>
+            <p className="mt-1 text-sm text-slate-500">Path: {currentPath}</p>
+          </div>
           <button
             type="button"
             onClick={openAddModal}
